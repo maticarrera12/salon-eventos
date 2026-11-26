@@ -1,0 +1,211 @@
+---
+import { eventos } from '../data/content';
+---
+
+<form class="form" id="consulta" novalidate data-consulta>
+  <div class="form__grid">
+    <label class="field field--wide">
+      <span class="field__label">Nombre</span>
+      <input name="nombre" autocomplete="name" maxlength="120" required aria-describedby="error-nombre" />
+      <span class="field__error" id="error-nombre" data-error="nombre"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Teléfono</span>
+      <input name="telefono" type="tel" autocomplete="tel" inputmode="tel" placeholder="11 5555-1234" aria-describedby="error-telefono error-contacto" />
+      <span class="field__error" id="error-telefono" data-error="telefono"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Email</span>
+      <input name="email" type="email" autocomplete="email" aria-describedby="error-email error-contacto" />
+      <span class="field__error" id="error-email" data-error="email"></span>
+    </label>
+    <p class="field__error field--wide" id="error-contacto" data-error="contacto"></p>
+    <label class="field">
+      <span class="field__label">Tipo de evento</span>
+      <select name="tipo" aria-describedby="error-tipo">
+        <option value="">Elegí una opción</option>
+        {eventos.map((e) => <option>{e.nombre}</option>)}
+        <option>Otro</option>
+      </select>
+      <span class="field__error" id="error-tipo" data-error="tipo"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Fecha tentativa</span>
+      <input name="fechaTentativa" type="date" aria-describedby="error-fechaTentativa" />
+      <span class="field__error" id="error-fechaTentativa" data-error="fechaTentativa"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Adultos</span>
+      <input name="adultos" inputmode="numeric" pattern="[0-9]*" aria-describedby="error-adultos" />
+      <span class="field__error" id="error-adultos" data-error="adultos"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Niños</span>
+      <input name="ninos" inputmode="numeric" pattern="[0-9]*" aria-describedby="error-ninos" />
+      <span class="field__error" id="error-ninos" data-error="ninos"></span>
+    </label>
+    <label class="field field--wide">
+      <span class="field__label">Mensaje <span class="field__hint">(opcional)</span></span>
+      <textarea name="mensaje" rows="3" maxlength="1000" aria-describedby="error-mensaje"></textarea>
+      <span class="field__error" id="error-mensaje" data-error="mensaje"></span>
+    </label>
+    <!-- Honeypot: hidden from people, filled by bots. -->
+    <input class="form__trap" name="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true" />
+  </div>
+  <button class="pill form__submit" type="submit">
+    <span class="pill__label">Enviar consulta</span><span class="pill__arrow" aria-hidden="true">→</span>
+  </button>
+  <p class="form__status" role="status" aria-live="polite" data-estado></p>
+</form>
+
+<script>
+  import { actions } from 'astro:actions';
+  import { leerFormulario, validarConsulta, type ErroresCampos } from '@migala/landing-kit/cliente';
+
+  const GENERICO = 'No pudimos enviar tu consulta. Escribinos por WhatsApp o probá más tarde.';
+
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-consulta]')) {
+    const estado = form.querySelector<HTMLElement>('[data-estado]')!;
+    const boton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+
+    const mostrarErrores = (campos: ErroresCampos) => {
+      for (const salida of form.querySelectorAll<HTMLElement>('[data-error]')) {
+        const campo = salida.dataset.error as keyof ErroresCampos;
+        salida.textContent = campos[campo] ?? '';
+        const input = form.elements.namedItem(campo);
+        if (input instanceof HTMLElement) input.toggleAttribute('aria-invalid', Boolean(campos[campo]));
+      }
+      const primero = Object.keys(campos)[0];
+      const destino = primero === 'contacto' ? 'telefono' : primero;
+      const input = destino ? form.elements.namedItem(destino) : null;
+      if (input instanceof HTMLElement) input.focus();
+    };
+
+    form.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const formData = new FormData(form);
+      const validacion = validarConsulta(leerFormulario(formData));
+      mostrarErrores(validacion.ok ? {} : validacion.campos);
+      if (!validacion.ok) {
+        estado.textContent = 'Revisá los datos marcados.';
+        return;
+      }
+
+      boton.disabled = true;
+      form.setAttribute('aria-busy', 'true');
+      estado.textContent = 'Enviando…';
+      try {
+        const { data, error } = await actions.consulta(formData);
+        if (error || !data) {
+          estado.textContent = GENERICO;
+        } else if (data.ok) {
+          form.reset();
+          form.dataset.enviado = '';
+          estado.textContent = '¡Gracias! Recibimos tu consulta y te respondemos en el día.';
+        } else {
+          if (data.error === 'datos_invalidos') mostrarErrores(data.campos);
+          estado.textContent = data.mensaje;
+        }
+      } catch {
+        estado.textContent = GENERICO;
+      } finally {
+        boton.disabled = false;
+        form.removeAttribute('aria-busy');
+      }
+    });
+  }
+</script>
+
+<style>
+  .form {
+    flex: 1 1 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .form__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 16px;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field--wide {
+    grid-column: 1 / -1;
+  }
+  .field__label {
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .field__hint {
+    font-weight: 400;
+    opacity: 0.75;
+  }
+  .field input,
+  .field select,
+  .field textarea {
+    font: inherit;
+    font-size: 16px; /* 16px keeps iOS from zooming on focus */
+    color: var(--dark);
+    background: #fff;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    padding: 14px 18px;
+    width: 100%;
+    transition: border-color 160ms ease;
+  }
+  .field textarea {
+    resize: vertical;
+    min-height: 96px;
+  }
+  .field input:focus-visible,
+  .field select:focus-visible,
+  .field textarea:focus-visible {
+    outline: none;
+    border-color: var(--dark);
+  }
+  .field [aria-invalid] {
+    border-color: var(--accent-text);
+  }
+  .field__error {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--dark);
+    min-height: 0;
+  }
+  .field__error:empty {
+    display: none;
+  }
+  .form__trap {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  .form__submit {
+    --pill-bg: var(--dark);
+    --pill-fg: #fff;
+    --dot: #fff;
+    --dot-fg: var(--dark);
+    align-self: flex-start;
+    border: 0;
+    cursor: pointer;
+    font: inherit;
+  }
+  .form__submit:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+  .form__status {
+    margin: 0;
+    font-weight: 600;
+  }
+  .form__status:empty {
+    display: none;
+  }
+</style>

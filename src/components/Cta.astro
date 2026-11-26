@@ -1,5 +1,6 @@
 ---
 import { waLink } from '../data/content';
+import ConsultaForm from './ConsultaForm.astro';
 ---
 
 <section class="cta-wrap" aria-labelledby="cta-title" id="contacto">
@@ -7,11 +8,12 @@ import { waLink } from '../data/content';
     <h2 id="cta-title" class="cta__title">¿Tenés una fecha <span class="serif">en mente?</span></h2>
     <div class="cta__side">
       <p>Los sábados de primavera se reservan con seis a ocho meses de anticipación. Consultá antes de que se ocupe.</p>
-      <a class="pill cta__main" href="#contacto">
+      <a class="pill cta__main" href="#consulta">
         <span class="pill__label">Consultá tu fecha</span><span class="pill__arrow" aria-hidden="true">→</span>
       </a>
       <a class="cta__wa" href={waLink} target="_blank" rel="noopener">Escribinos por WhatsApp <span aria-hidden="true">↗</span></a>
     </div>
+    <ConsultaForm />
   </div>
 </section>
 

@@ -16,7 +16,7 @@
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
-    "@migala/landing-kit": "file:../migala/worktrees/ui/packages/landing-kit",
+    "@migala/landing-kit": "^0.1.0",
     "astro": "^7.4.2"
   }
 }

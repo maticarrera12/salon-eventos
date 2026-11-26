@@ -1,0 +1,3 @@
+# Our own package: new versions of the kit install right away, without pnpm's minimum release age.
+minimumReleaseAgeExclude:
+  - '@migala/landing-kit'

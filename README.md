@@ -1,43 +1,31 @@
-# Astro Starter Kit: Minimal
+# Salon landing template (Migala)
+
+A one-page landing for an event salon whose contact form sends consultas straight into [Migala](https://github.com/maticarrera12/migala). Astro, deployed on Vercel. The live sample is Salón Alba.
+
+## New client, step by step
+
+1. **Create the repo** from this one (GitHub: *Use this template*), clone it and run `pnpm install`.
+2. **Make it theirs**: texts, events, FAQs and WhatsApp link in `src/data/content.ts`; title and description in `src/pages/index.astro`; the name in `Header.astro`, `Hero.astro` and `Footer.astro`; palette and fonts in `src/styles/global.css`; photos in `public/img`. The form fields can be trimmed (see `AGENTS.md`).
+3. **Get the key**: the salon owner creates it in Migala under **Ajustes › Landings › Nueva clave**. It is shown once: copy it then.
+4. **Deploy on Vercel**: import the repo and set two environment variables (server-only, never `PUBLIC_`):
+   ```sh
+   MIGALA_URL=https://<migala-domain>
+   MIGALA_CLAVE=mig_...
+   ```
+   Redeploy after setting them.
+5. **Test**: send a consulta from the live form and check it in Migala › Consultas (canal Web). Delete it afterwards.
+
+Without the variables the page works and the form shows a generic error when sent.
+
+## Local development
 
 ```sh
-pnpm create astro@latest -- --template minimal
+cp .env.example .env   # point MIGALA_URL at a local Migala (http://localhost:3000) and use a local key
+pnpm dev
 ```
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+`pnpm build` checks everything compiles. Plain `http` is only accepted for localhost; production needs `https`.
 
-## 🚀 Project Structure
+## Updating the kit
 
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-├── src/
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `pnpm install`             | Installs dependencies                            |
-| `pnpm dev`             | Starts local dev server at `localhost:4321`      |
-| `pnpm build`           | Build your production site to `./dist/`          |
-| `pnpm preview`         | Preview your build locally, before deploying     |
-| `pnpm astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `pnpm astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+`pnpm up @migala/landing-kit` picks up new releases. Its docs are in `node_modules/@migala/landing-kit/README.md`.

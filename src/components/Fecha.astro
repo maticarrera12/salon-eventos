@@ -1,0 +1,297 @@
+---
+// Custom date picker. The value lives in a hidden input named `name` as YYYY-MM-DD, the same
+// format a native <input type="date"> sends, so @migala/landing-kit is unaffected.
+// Past days are disabled. Themed by the host through CSS variables (--campo-*, --menu-*, --opcion-*, --acento*).
+interface Props {
+  name: string;
+  placeholder: string;
+  /** id of the visible label element. */
+  labelledby: string;
+  describedby?: string;
+}
+const { name, placeholder, labelledby, describedby } = Astro.props;
+const id = `fecha-${name}`;
+const dias = [
+  ['L', 'lunes'],
+  ['M', 'martes'],
+  ['M', 'miércoles'],
+  ['J', 'jueves'],
+  ['V', 'viernes'],
+  ['S', 'sábado'],
+  ['D', 'domingo'],
+];
+---
+
+<div class="sel fec" data-fecha>
+  <input type="hidden" name={name} value="" />
+  <button
+    type="button"
+    class="sel__boton"
+    id={id}
+    aria-haspopup="dialog"
+    aria-expanded="false"
+    aria-controls={`${id}-panel`}
+    aria-labelledby={`${labelledby} ${id}`}
+    aria-describedby={describedby}
+  >
+    <span class="sel__texto" data-texto data-placeholder={placeholder}>{placeholder}</span>
+    <svg class="fec__icono" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"></rect><path d="M3 8.5h14M7 2.5v4M13 2.5v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"></path></svg>
+  </button>
+  <div class="fec__panel" id={`${id}-panel`} role="dialog" aria-label="Elegir fecha">
+    <div class="fec__cab">
+      <button type="button" class="fec__nav" data-mes="-1" aria-label="Mes anterior"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+      <p class="fec__titulo" aria-live="polite" data-titulo></p>
+      <button type="button" class="fec__nav" data-mes="1" aria-label="Mes siguiente"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>
+    </div>
+    <table class="fec__grilla" role="grid">
+      <thead><tr>{dias.map(([c, l]) => <th scope="col" abbr={l}><span aria-hidden="true">{c}</span><span class="fec__sr">{l}</span></th>)}</tr></thead>
+      <tbody data-dias></tbody>
+    </table>
+    <div class="fec__pie">
+      <button type="button" class="fec__accion" data-borrar>Borrar</button>
+      <button type="button" class="fec__accion" data-cerrar>Listo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const desdeIso = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  };
+  const largo = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const mesAnio = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' });
+  const sinComa = (d: Date) => largo.format(d).replace(',', '');
+  const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+  for (const raiz of document.querySelectorAll<HTMLElement>('[data-fecha]')) {
+    const input = raiz.querySelector<HTMLInputElement>('input[type="hidden"]')!;
+    const boton = raiz.querySelector<HTMLButtonElement>('.sel__boton')!;
+    const panel = raiz.querySelector<HTMLElement>('[role="dialog"]')!;
+    const texto = raiz.querySelector<HTMLElement>('[data-texto]')!;
+    const titulo = raiz.querySelector<HTMLElement>('[data-titulo]')!;
+    const cuerpo = raiz.querySelector<HTMLElement>('[data-dias]')!;
+    const anterior = raiz.querySelector<HTMLButtonElement>('[data-mes="-1"]')!;
+
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    let foco = new Date(hoy);
+
+    const abierto = () => raiz.hasAttribute('data-abierto');
+    const pintar = (enfocar: boolean) => {
+      const anio = foco.getFullYear(), mes = foco.getMonth();
+      titulo.textContent = mayuscula(mesAnio.format(foco));
+      anterior.disabled = anio < hoy.getFullYear() || (anio === hoy.getFullYear() && mes <= hoy.getMonth());
+      const inicio = new Date(anio, mes, 1);
+      const corrimiento = (inicio.getDay() + 6) % 7; // Monday first
+      const total = new Date(anio, mes + 1, 0).getDate();
+      let html = '';
+      for (let celda = 0; celda < Math.ceil((corrimiento + total) / 7) * 7; celda++) {
+        if (celda % 7 === 0) html += '<tr>';
+        const dia = celda - corrimiento + 1;
+        if (dia < 1 || dia > total) {
+          html += '<td role="gridcell"></td>';
+        } else {
+          const d = new Date(anio, mes, dia), valor = iso(d);
+          const atributos = [
+            `data-dia="${valor}"`,
+            `aria-label="${sinComa(d)}"`,
+            `tabindex="${d.getTime() === foco.getTime() ? 0 : -1}"`,
+            valor === input.value ? 'aria-pressed="true"' : 'aria-pressed="false"',
+            d.getTime() === hoy.getTime() ? 'aria-current="date"' : '',
+            d < hoy ? 'disabled' : '',
+          ].join(' ');
+          html += `<td role="gridcell"><button type="button" class="fec__dia" ${atributos}>${dia}</button></td>`;
+        }
+        if (celda % 7 === 6) html += '</tr>';
+      }
+      cuerpo.innerHTML = html;
+      if (enfocar) cuerpo.querySelector<HTMLButtonElement>('[tabindex="0"]')?.focus();
+    };
+    const mover = (d: Date) => {
+      foco = d < hoy ? new Date(hoy) : d;
+      pintar(true);
+    };
+    const mostrar = () => {
+      texto.textContent = input.value ? mayuscula(sinComa(desdeIso(input.value))) : texto.dataset.placeholder!;
+      raiz.toggleAttribute('data-lleno', Boolean(input.value));
+    };
+    const abrir = () => {
+      foco = input.value ? desdeIso(input.value) : new Date(hoy);
+      raiz.setAttribute('data-abierto', '');
+      boton.setAttribute('aria-expanded', 'true');
+      pintar(true);
+    };
+    const cerrar = (devolverFoco: boolean) => {
+      raiz.removeAttribute('data-abierto');
+      boton.setAttribute('aria-expanded', 'false');
+      if (devolverFoco) boton.focus();
+    };
+    const elegir = (valor: string) => {
+      input.value = valor;
+      mostrar();
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      cerrar(true);
+    };
+
+    boton.addEventListener('click', () => (abierto() ? cerrar(false) : abrir()));
+    boton.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && !abierto()) {
+        e.preventDefault();
+        abrir();
+      }
+    });
+    panel.addEventListener('click', (e) => {
+      const objetivo = e.target as HTMLElement;
+      const dia = objetivo.closest<HTMLButtonElement>('[data-dia]');
+      const mes = objetivo.closest<HTMLButtonElement>('[data-mes]');
+      if (dia && !dia.disabled) elegir(dia.dataset.dia!);
+      else if (mes) {
+        foco = new Date(foco.getFullYear(), foco.getMonth() + Number(mes.dataset.mes), 1);
+        if (foco < hoy) foco = new Date(hoy);
+        pintar(false);
+      } else if (objetivo.closest('[data-borrar]')) elegir('');
+      else if (objetivo.closest('[data-cerrar]')) cerrar(true);
+    });
+    cuerpo.addEventListener('keydown', (e) => {
+      const y = foco.getFullYear(), m = foco.getMonth(), d = foco.getDate();
+      const pasos: Record<string, () => Date> = {
+        ArrowLeft: () => new Date(y, m, d - 1),
+        ArrowRight: () => new Date(y, m, d + 1),
+        ArrowUp: () => new Date(y, m, d - 7),
+        ArrowDown: () => new Date(y, m, d + 7),
+        Home: () => new Date(y, m, d - ((foco.getDay() + 6) % 7)),
+        End: () => new Date(y, m, d + (6 - ((foco.getDay() + 6) % 7))),
+        PageUp: () => new Date(y, m - 1, Math.min(d, new Date(y, m, 0).getDate())),
+        PageDown: () => new Date(y, m + 1, Math.min(d, new Date(y, m + 2, 0).getDate())),
+      };
+      if (pasos[e.key]) {
+        e.preventDefault();
+        mover(pasos[e.key]());
+      }
+    });
+    panel.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        cerrar(true);
+      }
+    });
+    raiz.addEventListener('focusout', (e) => {
+      if (abierto() && !raiz.contains(e.relatedTarget as Node | null)) cerrar(false);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (abierto() && !raiz.contains(e.target as Node)) cerrar(false);
+    });
+    const etiqueta = document.getElementById(boton.getAttribute('aria-labelledby')!.split(' ')[0]);
+    etiqueta?.addEventListener('click', () => boton.focus());
+    // A hidden input's value is also its default, so form.reset() would keep it: clear it by hand.
+    input.form?.addEventListener('reset', () => {
+      input.value = '';
+      mostrar();
+    });
+  }
+</script>
+
+<style>
+  .sel { position: relative; }
+  .sel__boton {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    color: var(--campo-ink);
+    background: var(--campo-bg);
+    border-style: solid;
+    border-color: var(--campo-borde-color);
+    border-width: var(--campo-borde-ancho);
+    border-radius: var(--campo-radio);
+    padding: var(--campo-padding);
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .sel__boton:focus-visible,
+  .fec[data-abierto] .sel__boton {
+    outline: none;
+    border-color: var(--campo-foco);
+    box-shadow: var(--campo-foco-sombra, none);
+  }
+  .sel__texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel:not([data-lleno]) .sel__texto { color: var(--campo-placeholder); }
+  .fec__icono { flex: none; width: 18px; height: 18px; }
+  .fec__panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    width: min(320px, calc(100vw - 32px));
+    padding: 14px;
+    background: var(--menu-bg);
+    color: var(--menu-ink);
+    border: var(--menu-borde);
+    border-radius: var(--menu-radio);
+    box-shadow: var(--menu-sombra);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px) scale(0.98);
+    transform-origin: top right;
+    transition: opacity 160ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 200ms;
+  }
+  .fec[data-abierto] .fec__panel {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 160ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .fec__cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .fec__titulo { margin: 0; font: var(--menu-titulo, 600 16px/1.2 var(--body, sans-serif)); }
+  .fec__nav {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: var(--opcion-radio);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
+  .fec__nav svg { width: 16px; height: 16px; }
+  .fec__nav:hover:not(:disabled) { background: var(--opcion-activa); }
+  .fec__nav:disabled { opacity: 0.3; cursor: default; }
+  .fec__grilla { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .fec__grilla th { font-size: 12px; font-weight: 600; opacity: 0.6; padding: 4px 0 6px; }
+  .fec__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fec__grilla :global(td) { padding: 1px; text-align: center; }
+  .fec__grilla :global(.fec__dia) {
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 42px;
+    border: 0;
+    border-radius: var(--opcion-radio);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .fec__grilla :global(.fec__dia:hover:not(:disabled)) { background: var(--opcion-activa); }
+  .fec__grilla :global(.fec__dia:focus-visible) { outline: 2px solid var(--acento); outline-offset: -2px; }
+  .fec__grilla :global(.fec__dia[aria-current='date']) { color: var(--hoy, var(--acento)); font-weight: 700; }
+  .fec__grilla :global(.fec__dia[aria-pressed='true']),
+  .fec__grilla :global(.fec__dia[aria-pressed='true']:hover) { background: var(--acento); color: var(--acento-ink); font-weight: 600; }
+  .fec__grilla :global(.fec__dia:disabled) { opacity: 0.3; cursor: default; }
+  .fec__pie { display: flex; justify-content: space-between; margin-top: 8px; }
+  .fec__accion { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--opcion-radio); background: transparent; color: var(--acento); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .fec__accion:hover { background: var(--opcion-activa); }
+  @media (prefers-reduced-motion: reduce) {
+    .fec__panel, .fec[data-abierto] .fec__panel { transition: none; }
+  }
+</style>

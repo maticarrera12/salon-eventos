@@ -1,0 +1,231 @@
+---
+// Custom single-select (ARIA select-only combobox). The value lives in a hidden input named `name`,
+// so FormData and @migala/landing-kit see exactly what a native <select> would send.
+// Themed by the host through CSS variables (--campo-*, --menu-*, --opcion-*); see the host form.
+interface Props {
+  name: string;
+  opciones: string[];
+  placeholder: string;
+  /** id of the visible label element. */
+  labelledby: string;
+  describedby?: string;
+}
+const { name, opciones, placeholder, labelledby, describedby } = Astro.props;
+const id = `selector-${name}`;
+---
+
+<div class="sel" data-selector>
+  <input type="hidden" name={name} value="" />
+  <button
+    type="button"
+    class="sel__boton"
+    id={id}
+    role="combobox"
+    aria-haspopup="listbox"
+    aria-expanded="false"
+    aria-controls={`${id}-lista`}
+    aria-labelledby={`${labelledby} ${id}`}
+    aria-describedby={describedby}
+  >
+    <span class="sel__texto" data-texto data-placeholder={placeholder}>{placeholder}</span>
+    <svg class="sel__flecha" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+  </button>
+  <ul class="sel__lista" id={`${id}-lista`} role="listbox" aria-labelledby={labelledby} tabindex="-1">
+    {opciones.map((o, i) => (
+      <li class="sel__opcion" id={`${id}-${i}`} role="option" aria-selected="false" data-valor={o}>
+        <span>{o}</span>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<script>
+  const normalizar = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+  for (const raiz of document.querySelectorAll<HTMLElement>('[data-selector]')) {
+    const input = raiz.querySelector<HTMLInputElement>('input[type="hidden"]')!;
+    const boton = raiz.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    const lista = raiz.querySelector<HTMLElement>('[role="listbox"]')!;
+    const texto = raiz.querySelector<HTMLElement>('[data-texto]')!;
+    const opciones = [...lista.querySelectorAll<HTMLElement>('[role="option"]')];
+    let activa = -1;
+    let buscado = '';
+    let reloj = 0;
+
+    const abierto = () => raiz.hasAttribute('data-abierto');
+    const marcar = (i: number) => {
+      activa = i;
+      opciones.forEach((o, j) => o.classList.toggle('is-activa', j === i));
+      if (i >= 0) {
+        boton.setAttribute('aria-activedescendant', opciones[i].id);
+        opciones[i].scrollIntoView({ block: 'nearest' });
+      } else {
+        boton.removeAttribute('aria-activedescendant');
+      }
+    };
+    const abrir = () => {
+      if (abierto()) return;
+      raiz.setAttribute('data-abierto', '');
+      boton.setAttribute('aria-expanded', 'true');
+      marcar(Math.max(0, opciones.findIndex((o) => o.getAttribute('aria-selected') === 'true')));
+    };
+    const cerrar = () => {
+      raiz.removeAttribute('data-abierto');
+      boton.setAttribute('aria-expanded', 'false');
+      marcar(-1);
+    };
+    const mostrar = (valor: string) => {
+      const elegida = opciones.find((o) => o.dataset.valor === valor);
+      opciones.forEach((o) => o.setAttribute('aria-selected', String(o === elegida)));
+      texto.textContent = elegida ? elegida.dataset.valor! : texto.dataset.placeholder!;
+      raiz.toggleAttribute('data-lleno', Boolean(elegida));
+    };
+    const elegir = (i: number) => {
+      input.value = opciones[i].dataset.valor!;
+      mostrar(input.value);
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      cerrar();
+      boton.focus();
+    };
+    const buscar = (letra: string) => {
+      clearTimeout(reloj);
+      buscado += normalizar(letra);
+      reloj = window.setTimeout(() => (buscado = ''), 600);
+      const desde = buscado.length === 1 ? activa + 1 : activa;
+      const orden = [...opciones.slice(Math.max(desde, 0)), ...opciones.slice(0, Math.max(desde, 0))];
+      const hallada = orden.find((o) => normalizar(o.dataset.valor!).startsWith(buscado));
+      if (hallada) {
+        abrir();
+        marcar(opciones.indexOf(hallada));
+      }
+    };
+
+    boton.addEventListener('click', () => (abierto() ? cerrar() : abrir()));
+    boton.addEventListener('keydown', (e) => {
+      const ultima = opciones.length - 1;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!abierto()) return abrir();
+        marcar(Math.min(ultima, Math.max(0, activa + (e.key === 'ArrowDown' ? 1 : -1))));
+      } else if (e.key === 'Home' || e.key === 'End') {
+        e.preventDefault();
+        abrir();
+        marcar(e.key === 'Home' ? 0 : ultima);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (e.key === ' ' && buscado) return buscar(' ');
+        e.preventDefault();
+        if (abierto() && activa >= 0) elegir(activa);
+        else abrir();
+      } else if (e.key === 'Escape' && abierto()) {
+        e.preventDefault();
+        cerrar();
+      } else if (e.key === 'Tab' && abierto()) {
+        cerrar();
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        buscar(e.key);
+      }
+    });
+    // Keep focus on the combobox while the pointer picks an option.
+    lista.addEventListener('pointerdown', (e) => e.preventDefault());
+    lista.addEventListener('click', (e) => {
+      const opcion = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+      if (opcion) elegir(opciones.indexOf(opcion));
+    });
+    lista.addEventListener('pointermove', (e) => {
+      const opcion = (e.target as HTMLElement).closest<HTMLElement>('[role="option"]');
+      if (opcion && opciones.indexOf(opcion) !== activa) marcar(opciones.indexOf(opcion));
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (abierto() && !raiz.contains(e.target as Node)) cerrar();
+    });
+    boton.addEventListener('blur', () => abierto() && cerrar());
+    // A label click focuses the combobox, like a native select.
+    const etiqueta = document.getElementById(boton.getAttribute('aria-labelledby')!.split(' ')[0]);
+    etiqueta?.addEventListener('click', () => boton.focus());
+    // A hidden input's value is also its default, so form.reset() would keep it: clear it by hand.
+    input.form?.addEventListener('reset', () => {
+      input.value = '';
+      mostrar('');
+    });
+  }
+</script>
+
+<style>
+  .sel { position: relative; }
+  .sel__boton {
+    width: 100%;
+    min-height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    color: var(--campo-ink);
+    background: var(--campo-bg);
+    border-style: solid;
+    border-color: var(--campo-borde-color);
+    border-width: var(--campo-borde-ancho);
+    border-radius: var(--campo-radio);
+    padding: var(--campo-padding);
+    cursor: pointer;
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .sel__boton:focus-visible,
+  .sel[data-abierto] .sel__boton {
+    outline: none;
+    border-color: var(--campo-foco);
+    box-shadow: var(--campo-foco-sombra, none);
+  }
+  .sel__texto { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel:not([data-lleno]) .sel__texto { color: var(--campo-placeholder); }
+  .sel__flecha { flex: none; width: 16px; height: 16px; transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .sel[data-abierto] .sel__flecha { transform: rotate(180deg); }
+  .sel__lista {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    max-height: 280px;
+    overflow-y: auto;
+    background: var(--menu-bg);
+    color: var(--menu-ink);
+    border: var(--menu-borde);
+    border-radius: var(--menu-radio);
+    box-shadow: var(--menu-sombra);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px) scale(0.98);
+    transform-origin: top center;
+    transition: opacity 160ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1), visibility 0s linear 200ms;
+  }
+  .sel[data-abierto] .sel__lista {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 160ms ease, transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .sel__opcion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: var(--opcion-radio);
+    cursor: pointer;
+  }
+  .sel__opcion.is-activa { background: var(--opcion-activa); }
+  .sel__opcion svg { width: 16px; height: 16px; flex: none; visibility: hidden; color: var(--acento); }
+  .sel__opcion[aria-selected='true'] { font-weight: 600; }
+  .sel__opcion[aria-selected='true'] svg { visibility: visible; }
+  @media (prefers-reduced-motion: reduce) {
+    .sel__lista, .sel[data-abierto] .sel__lista, .sel__flecha { transition: none; }
+  }
+</style>

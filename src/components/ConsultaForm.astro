@@ -1,5 +1,7 @@
 ---
 import { eventos } from '../data/content';
+import Selector from './Selector.astro';
+import Fecha from './Fecha.astro';
 ---
 
 <form class="form" id="consulta" novalidate data-consulta>
@@ -20,20 +22,16 @@ import { eventos } from '../data/content';
       <span class="field__error" id="error-email" data-error="email"></span>
     </label>
     <p class="field__error field--wide" id="error-contacto" data-error="contacto"></p>
-    <label class="field">
-      <span class="field__label">Tipo de evento</span>
-      <select name="tipo" aria-describedby="error-tipo">
-        <option value="">Elegí una opción</option>
-        {eventos.map((e) => <option>{e.nombre}</option>)}
-        <option>Otro</option>
-      </select>
+    <div class="field">
+      <span class="field__label" id="label-tipo">Tipo de evento</span>
+      <Selector name="tipo" opciones={[...eventos.map((e) => e.nombre), 'Otro']} placeholder="Elegí una opción" labelledby="label-tipo" describedby="error-tipo" />
       <span class="field__error" id="error-tipo" data-error="tipo"></span>
-    </label>
-    <label class="field">
-      <span class="field__label">Fecha tentativa</span>
-      <input name="fechaTentativa" type="date" aria-describedby="error-fechaTentativa" />
+    </div>
+    <div class="field">
+      <span class="field__label" id="label-fecha">Fecha tentativa</span>
+      <Fecha name="fechaTentativa" placeholder="Elegí una fecha" labelledby="label-fecha" describedby="error-fechaTentativa" />
       <span class="field__error" id="error-fechaTentativa" data-error="fechaTentativa"></span>
-    </label>
+    </div>
     <label class="field field--wide">
       <span class="field__label">Mensaje <span class="field__hint">(opcional)</span></span>
       <textarea name="mensaje" rows="3" maxlength="1000" aria-describedby="error-mensaje"></textarea>
@@ -112,6 +110,26 @@ import { eventos } from '../data/content';
     display: flex;
     flex-direction: column;
     gap: 20px;
+    /* Theme for the custom Selector and Fecha controls. */
+    --campo-bg: #fff;
+    --campo-ink: var(--dark);
+    --campo-placeholder: var(--muted);
+    --campo-borde-color: transparent;
+    --campo-borde-ancho: 2px;
+    --campo-foco: var(--dark);
+    --campo-radio: 18px;
+    --campo-padding: 14px 18px;
+    --menu-bg: #fff;
+    --menu-ink: var(--dark);
+    --menu-borde: 0;
+    --menu-radio: 22px;
+    --menu-sombra: 0 24px 48px -16px rgb(14 45 38 / 0.35), 0 2px 6px rgb(14 45 38 / 0.08);
+    --menu-titulo: 700 17px/1.2 var(--display);
+    --opcion-radio: 14px;
+    --opcion-activa: var(--hero-card-soft);
+    --acento: var(--dark);
+    --acento-ink: #fff;
+    --hoy: var(--accent-text);
   }
   .form__grid {
     display: grid;
